@@ -484,10 +484,28 @@ public class GraphicsDeviceControl : HwndHost
         public long dwExtraInfo;
     }
 
+    /// <summary>True while the mouse cursor is over the render window.</summary>
+    public bool IsMouseInWindow => mouseInWindow;
+
+    /// <summary>Give Win32 (and therefore WPF) keyboard focus to the render window.</summary>
+    public void FocusHost()
+    {
+        if (hWnd != IntPtr.Zero && NativeMethods.GetFocus() != hWnd)
+            NativeMethods.SetFocus(hWnd);
+    }
+
     protected override IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         try
         {
+            // Focus is only grabbed on mouse-enter, so if something takes it while the cursor
+            // stays over the map (e.g. a panel being disabled), keyboard shortcuts stop reaching
+            // the editor. Clicking the map should always bring it back.
+            if (msg == NativeMethods.WM_LBUTTONDOWN || msg == NativeMethods.WM_RBUTTONDOWN ||
+                msg == NativeMethods.WM_MBUTTONDOWN || msg == NativeMethods.WM_XBUTTONDOWN)
+            {
+                FocusHost();
+            }
 
             switch (msg)
             {

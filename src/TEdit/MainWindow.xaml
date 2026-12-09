@@ -99,7 +99,7 @@
         </ui:TitleBar>
 
         <!-- Main Content -->
-        <DockPanel Grid.Row="1" LastChildFill="True" IsEnabled="{Binding IsWorldInteractionEnabled}">
+        <DockPanel x:Name="MainContentPanel" Grid.Row="1" LastChildFill="True" IsEnabled="{Binding IsWorldUiEnabled}">
             <Menu DockPanel.Dock="Top">
                 <MenuItem>
                     <MenuItem.Header>

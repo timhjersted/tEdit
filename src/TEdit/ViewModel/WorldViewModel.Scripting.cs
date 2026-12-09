@@ -20,6 +20,40 @@ public partial class WorldViewModel
     public bool CanCancelWorldOperation => WorldOperations.ActiveName is "Script" or "MCP drawing" or "MCP script" or "ExportMapTiles" or "Export map tiles";
     private WorldRevision? _trackedRevision;
 
+    // UI-facing (debounced) version of IsWorldInteractionEnabled. Short synchronous operations on
+    // the UI thread (Undo, Redo, NPC edits...) finish before the UI could ever render a disabled
+    // state, but flipping IsEnabled on the main panel still makes WPF drop keyboard focus from the
+    // map, which breaks the next Ctrl+Z. Only lock the UI if an operation is still running after a delay.
+    private static readonly TimeSpan WorldUiLockDelay = TimeSpan.FromMilliseconds(150);
+    private System.Windows.Threading.DispatcherTimer? _worldUiLockTimer;
+    private bool _isWorldUiEnabled = true;
+    public bool IsWorldUiEnabled
+    {
+        get => _isWorldUiEnabled;
+        private set => this.RaiseAndSetIfChanged(ref _isWorldUiEnabled, value);
+    }
+
+    private void UpdateWorldUiEnabled()
+    {
+        if (IsWorldInteractionEnabled)
+        {
+            _worldUiLockTimer?.Stop();
+            IsWorldUiEnabled = true;
+            return;
+        }
+
+        if (_worldUiLockTimer == null)
+        {
+            _worldUiLockTimer = new System.Windows.Threading.DispatcherTimer { Interval = WorldUiLockDelay };
+            _worldUiLockTimer.Tick += (_, _) =>
+            {
+                _worldUiLockTimer.Stop();
+                IsWorldUiEnabled = IsWorldInteractionEnabled;
+            };
+        }
+        if (!_worldUiLockTimer.IsEnabled) _worldUiLockTimer.Start();
+    }
+
     private void InitializeWorldOperations()
     {
         WorldOperations.StateChanged += () =>
@@ -28,6 +62,7 @@ public partial class WorldViewModel
             {
                 this.RaisePropertyChanged(nameof(IsWorldBusy));
                 this.RaisePropertyChanged(nameof(IsWorldInteractionEnabled));
+                UpdateWorldUiEnabled();
                 this.RaisePropertyChanged(nameof(CanCancelWorldOperation));
                 var revision = WorldOperations.GetRevision(CurrentWorld);
                 if (!WorldOperations.IsBusy && CurrentWorld != null && _trackedRevision != revision)

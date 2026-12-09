@@ -59,6 +59,7 @@ public partial class MainWindow : FluentWindow
         Deactivated += (_, _) => _vm.CompleteManualStroke();
         AddHandler(Keyboard.KeyDownEvent, (KeyEventHandler)HandleKeyDownEvent);
         AddHandler(Keyboard.KeyUpEvent, (KeyEventHandler)HandleKeyUpEvent);
+        MainContentPanel.IsEnabledChanged += MainContentPanel_IsEnabledChanged;
 
         ApplyWindowLaunchMode(UserSettingsService.Current.WindowLaunchMode);
         SizeChanged += MainWindow_SizeChanged;
@@ -958,6 +959,24 @@ public partial class MainWindow : FluentWindow
         if (MapView != null)
         {
             MapView.ZoomFocus(x, y);
+        }
+    }
+
+    // Disabling the main panel during a long world operation makes WPF drop keyboard focus.
+    // Remember whether the map had it and give it back when the panel is re-enabled.
+    private bool _mapHadFocusBeforeLock;
+
+    private void MainContentPanel_IsEnabledChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (MapView == null) return;
+        if (e.NewValue is false)
+        {
+            _mapHadFocusBeforeLock = MapView.IsKeyboardFocusWithin;
+        }
+        else if (_mapHadFocusBeforeLock)
+        {
+            _mapHadFocusBeforeLock = false;
+            if (IsActive) MapView.FocusMap();
         }
     }
 
